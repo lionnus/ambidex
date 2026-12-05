@@ -1,0 +1,7 @@
+{
+  "uuid": "ambidex@lionnus.github.io",
+  "name": "Ambidex",
+  "description": "Top-bar button that switches the mouse between left- and right-handed. It shows L or R.",
+  "url": "https://github.com/lionnus/ambidex",
+  "shell-version": ["3.32", "3.34", "3.36", "3.38", "40", "41", "42", "43", "44"]
+}

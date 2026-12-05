@@ -1,0 +1,85 @@
+# ambidex
+
+ambidex switches your mouse between left- and right-handed. On GNOME it adds a
+button to the top bar that shows L or R, and one click switches hands. On other
+desktops you run the `ambidex` command from a terminal or a keyboard shortcut.
+
+## Install
+
+```sh
+git clone https://github.com/lionnus/ambidex
+cd ambidex
+./install.sh
+```
+
+The script copies `ambidex` to `~/.local/bin` and adds a "Switch Mouse Hand"
+entry to your app menu. On GNOME it also installs the top-bar button and turns
+it on. GNOME loads a new extension only after you log out and back in (on X11,
+Alt+F2, `r`, Enter also works).
+
+`./install.sh --uninstall` removes the installed files and the `ambidex daily`
+autostart entry described below.
+
+## Use
+
+```sh
+ambidex          # switch to the other hand
+ambidex left     # the right button is the primary button
+ambidex right    # the left button is the primary button
+ambidex status   # print left or right
+ambidex daily    # one hand today, the other tomorrow
+```
+
+Each command prints the hand that is active afterwards.
+
+If you alternate hands to spread the strain, let `ambidex daily` pick the hand
+at each login. On sway, i3 or Hyprland, add one line to the config:
+
+```
+exec ~/.local/bin/ambidex daily                   # sway
+exec --no-startup-id ~/.local/bin/ambidex daily   # i3
+exec-once = ~/.local/bin/ambidex daily            # Hyprland
+```
+
+On other desktops, add an autostart entry:
+
+```sh
+mkdir -p ~/.config/autostart
+cat > ~/.config/autostart/ambidex-daily.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=ambidex daily
+Exec=$HOME/.local/bin/ambidex daily
+EOF
+```
+
+## Desktop support
+
+ambidex checks the session it runs in and uses the first match:
+
+| Session | How ambidex switches |
+|---|---|
+| GNOME on X11 or Wayland (Ubuntu, Fedora, Debian, RHEL and others) | the GNOME mouse setting, which GNOME keeps across logins |
+| sway | `swaymsg input type:pointer left_handed`, and the same for `type:touchpad` |
+| Hyprland | `hyprctl keyword input:left_handed` |
+| any other X11 session (KDE on X11, Xfce, Cinnamon, MATE, i3) | `xinput` on each pointer device |
+
+The sway and Hyprland changes last until the next config reload or login. The
+`xinput` change lasts until you plug the mouse in again or log out. KDE Plasma
+on Wayland is not supported yet.
+
+The top-bar button needs GNOME 3.32 or later. GNOME 45 changed the extension
+format, so there are two copies of the button: `gnome-extension-legacy` for
+GNOME 3.32 to 44 and `gnome-extension` for 45 and later. `install.sh` picks the
+right one.
+
+## Testing
+
+ambidex is tested on AlmaLinux 8 with GNOME 3.32, at the desk and over
+TigerVNC. `./test.sh` checks the X11 code on a private Xvnc server; it needs
+`Xvnc` from TigerVNC and `xinput`. The button for GNOME 45 and later and the
+sway and Hyprland code are untested, so reports are welcome.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

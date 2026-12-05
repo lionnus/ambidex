@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: ambidex [toggle|left|right|status|daily]
+
+  toggle  switch to the other hand (default)
+  left    make the right button the primary button
+  right   make the left button the primary button
+  status  print left or right
+  daily   use one hand today and the other tomorrow
+EOF
+}
+
+# ---- backends
+
+gnome_get() { gsettings get org.gnome.desktop.peripherals.mouse left-handed; }
+gnome_set() { gsettings set org.gnome.desktop.peripherals.mouse left-handed "$1"; }
+
+sway_get() {
+  if [[ $(swaymsg -t get_inputs -r) =~ \"left_handed\":\ ?\"enabled\" ]]; then echo true; else echo false; fi
+}
+sway_set() {
+  local state=disabled
+  [[ $1 == true ]] && state=enabled
+  swaymsg input type:pointer left_handed "$state" >/dev/null
+  swaymsg input type:touchpad left_handed "$state" >/dev/null
+}
+
+hyprland_get() {
+  if [[ $(hyprctl getoption input:left_handed) == *'int: 1'* ]]; then echo true; else echo false; fi
+}
+hyprland_set() {
+  local value=0
+  [[ $1 == true ]] && value=1
+  hyprctl keyword input:left_handed "$value" >/dev/null
+}
+
+x11_pointers() {
+  xinput list --short | grep 'slave  pointer' | grep -v XTEST | sed -n 's/.*id=\([0-9]*\).*/\1/p'
+}
+
+x11_get() {
+  local id props map
+  for id in $(x11_pointers); do
+    props=$(xinput list-props "$id")
+    if [[ $props == *'libinput Left Handed Enabled ('* ]]; then
+      if [[ $props =~ libinput\ Left\ Handed\ Enabled\ \([0-9]+\):[[:space:]]+1 ]]; then echo true; else echo false; fi
+      return
+    fi
+    [[ $props == *'libinput '* ]] && continue
+    read -ra map <<<"$(xinput get-button-map "$id")"
+    if (( ${#map[@]} >= 3 )); then
+      if [[ ${map[0]} == 3 ]]; then echo true; else echo false; fi
+      return
+    fi
+  done
+  echo false
+}
+
+x11_set() {
+  local id props map value=0
+  [[ $1 == true ]] && value=1
+  for id in $(x11_pointers); do
+    props=$(xinput list-props "$id")
+    if [[ $props == *'libinput Left Handed Enabled ('* ]]; then
+      xinput set-prop "$id" 'libinput Left Handed Enabled' "$value"
+      continue
+    fi
+    # A libinput device without the setting is a touchscreen or tablet: leave it alone.
+    [[ $props == *'libinput '* ]] && continue
+    read -ra map <<<"$(xinput get-button-map "$id")"
+    (( ${#map[@]} >= 3 )) || continue
+    if [[ $1 == true ]]; then map[0]=3 map[2]=1; else map[0]=1 map[2]=3; fi
+    # X refuses a new button map while a button is held, so retry until the click ends.
+    for _ in {1..25}; do
+      xinput set-button-map "$id" "${map[@]}" 2>/dev/null || true
+      [[ $(xinput get-button-map "$id") == "${map[*]}"* ]] && break
+      sleep 0.2
+    done
+  done
+}
+
+backend() {
+  if [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]]; then echo gnome
+  elif [[ -n ${SWAYSOCK:-} ]]; then echo sway
+  elif [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then echo hyprland
+  elif [[ -n ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} ]]; then echo x11
+  else
+    echo "ambidex: unsupported desktop, see https://github.com/lionnus/ambidex#desktop-support" >&2
+    exit 1
+  fi
+}
+
+# ---- main
+
+cmd=${1:-toggle}
+case $cmd in
+  -h|--help|help) usage; exit ;;
+  toggle|left|right|status|daily) ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+b=$(backend)
+case $cmd in
+  toggle)
+    if [[ $("${b}_get") == true ]]; then "${b}_set" false; else "${b}_set" true; fi ;;
+  left) "${b}_set" true ;;
+  right) "${b}_set" false ;;
+  daily)
+    day=$(( $(date -d "$(date +%F) UTC" +%s) / 86400 ))
+    if (( day % 2 )); then "${b}_set" true; else "${b}_set" false; fi ;;
+esac
+
+if [[ $("${b}_get") == true ]]; then echo left; else echo right; fi

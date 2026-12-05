@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Switch Mouse Hand
+Comment=Switch the mouse between left- and right-handed
+Exec=ambidex toggle
+Icon=input-mouse
+Categories=Settings;HardwareSettings;
