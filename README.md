@@ -1,22 +1,32 @@
 # ambidex
 
-ambidex switches your mouse between left- and right-handed. On macOS and GNOME
-it adds a button to the top bar that shows L or R, and one click switches hands.
-On other Linux desktops you run the `ambidex` command from a terminal or a
-keyboard shortcut.
+[![Test](https://github.com/lionnus/ambidex/actions/workflows/test.yml/badge.svg)](https://github.com/lionnus/ambidex/actions/workflows/test.yml)
+
+Switch your mouse between left- and right-handed with one click, on macOS and
+Linux.
+
+ambidex is made for trackballs and other mice that fit either hand. Swap hands
+when one gets tired, or let `ambidex daily` alternate them for you. If you always
+use your mouse left-handed, set it once and leave it.
+
+- **One click.** A button in the macOS menu bar or the GNOME top bar shows L or R.
+  Click it to switch.
+- **A real switch.** ambidex changes the system's own button setting. It does not
+  intercept your clicks, so it adds no delay and needs no Accessibility permission.
+- **A command too.** Use `ambidex` in scripts and keyboard shortcuts, also on
+  sway, Hyprland and other X11 desktops.
 
 ## Install on macOS
+
+Needs macOS 13 or later, on Apple silicon or Intel.
 
 1. Download `ambidex-macos.zip` from the
    [latest release](https://github.com/lionnus/ambidex/releases/latest), unzip it
    and move Ambidex to your Applications folder.
 2. Open it. The app is not notarized by Apple, so macOS blocks it the first time.
    Go to System Settings > Privacy & Security and click Open Anyway.
-3. Right-click the button in the menu bar and choose Open at Login.
-
-Click the button to switch hands, or right-click it for the menu. It needs macOS
-13 or later and no Accessibility permission. It swaps the mouse or trackball; on
-the MacBook it was tested on, the built-in trackpad kept its normal click.
+3. Right-click the button in the menu bar and choose Open at Login. macOS forgets
+   the setting at restart, and the app sets it again when it opens.
 
 For the `ambidex` command, link it into a folder on your `PATH`:
 
@@ -49,6 +59,9 @@ autostart entry described below.
 
 ## Use
 
+Click the button to switch hands. On macOS, right-click it for the menu. In a
+terminal:
+
 ```sh
 ambidex          # switch to the other hand
 ambidex left     # the right button is the primary button
@@ -80,40 +93,59 @@ Exec=$HOME/.local/bin/ambidex daily
 EOF
 ```
 
-## Desktop support
-
-ambidex checks the session it runs in and uses the first match:
+## How it works
 
 | Session | How ambidex switches |
 |---|---|
-| macOS | the button mode of the macOS input system (`IOHIDSetMouseButtonMode`) |
+| macOS | the button mode of the input system, with [`IOHIDSetMouseButtonMode`](https://github.com/apple-oss-distributions/IOKitUser/blob/main/hidsystem.subproj/IOHIDLib.h) |
 | GNOME on X11 or Wayland (Ubuntu, Fedora, Debian, RHEL and others) | the GNOME mouse setting, which GNOME keeps across logins |
 | sway | `swaymsg input type:pointer left_handed`, and the same for `type:touchpad` |
 | Hyprland | `hyprctl keyword input:left_handed` |
 | any other X11 session (KDE on X11, Xfce, Cinnamon, MATE, i3) | `xinput` on each pointer device |
-
-On macOS the app saves the hand and sets it again when it starts, when the Mac
-wakes and when a mouse connects. The sway and Hyprland changes last until the next config reload or login. The
-`xinput` change lasts until you plug the mouse in again or log out. KDE Plasma
-on Wayland is not supported yet.
 
 The top-bar button needs GNOME 3.32 or later. GNOME 45 changed the extension
 format, so there are two copies of the button: `gnome-extension-legacy` for
 GNOME 3.32 to 44 and `gnome-extension` for 45 and later. `install.sh` picks the
 right one.
 
-## Testing
+## Limitations
 
-The macOS app is tested on macOS 27 with Apple silicon and a Kensington Orbit
-trackball. The Linux version is tested on AlmaLinux 8 with GNOME 3.32, at the desk and over
-TigerVNC. `./test.sh` checks the X11 code on a private Xvnc server; it needs
-`Xvnc` from TigerVNC and `xinput`. The button for GNOME 45 and later and the
-sway and Hyprland code are untested, so reports are welcome.
+On macOS:
 
-## Releasing
+- The setting applies to every mouse at once. You cannot have one mouse
+  left-handed and another right-handed. The built-in trackpad of a MacBook keeps
+  its normal click, because it
+  [tells macOS not to swap it](https://github.com/apple-oss-distributions/IOHIDFamily/blob/main/IOHIDSystem/IOHIPointing.cpp).
+- Apple has deprecated `IOHIDSetMouseButtonMode`. It works on macOS 27, but a
+  later version could remove it.
+- Turn off button swapping in other tools, such as Logi Options+. Two swaps cancel
+  each other out.
+- The pointer still points to the left.
 
-`./release.sh` builds both downloads into `dist/` on a Mac. Pushing a tag such as
-`v1.0.0` builds them on GitHub and publishes the release.
+On Linux:
+
+- The sway and Hyprland changes last until the next config reload or login. The
+  `xinput` change lasts until you plug the mouse in again or log out.
+- KDE Plasma on Wayland is not supported yet.
+
+## Development
+
+The macOS app is one file, `macos/ambidex.swift`, and the Linux command is the
+`ambidex` script.
+
+```sh
+macos/test.sh   # macOS: switches your real mouse setting, then puts it back
+./test.sh       # Linux: checks the X11 code; needs Xvnc from TigerVNC and xinput
+./release.sh    # macOS: builds both downloads into dist/
+```
+
+GitHub runs both tests on every push. Pushing a tag such as `v1.0.0` publishes a
+release with both downloads.
+
+The macOS app is used on macOS 27 with a Kensington Orbit trackball, and the Linux
+version on AlmaLinux 8 with GNOME 3.32. The menu bar button, the button for GNOME
+45 and later and the sway and Hyprland code have no automatic tests, so reports
+are welcome.
 
 ## License
 

@@ -10,7 +10,8 @@ Xvnc -displayfd 3 -SecurityTypes None -rfbport -1 -nolisten tcp 3>"$dispfile" 2>
 xvnc=$!
 trap 'rm -f "$dispfile"; kill "$xvnc"' EXIT
 for _ in {1..50}; do [[ -s $dispfile ]] && break; sleep 0.1; done
-export DISPLAY=:$(<"$dispfile")
+DISPLAY=:$(<"$dispfile")
+export DISPLAY
 
 map() { xinput get-button-map 'TigerVNC pointer'; }
 
