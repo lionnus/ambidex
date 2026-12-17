@@ -15,8 +15,8 @@ keyboard shortcut.
 3. Right-click the button in the menu bar and choose Open at Login.
 
 Click the button to switch hands, or right-click it for the menu. It needs macOS
-13 or later and no Accessibility permission. The setting applies to every
-pointing device, so it also swaps the trackpad.
+13 or later and no Accessibility permission. It swaps the mouse or trackball; on
+the MacBook it was tested on, the built-in trackpad kept its normal click.
 
 For the `ambidex` command, link it into a folder on your `PATH`:
 
